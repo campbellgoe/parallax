@@ -1,65 +1,103 @@
-import Image from "next/image";
-
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+type Point2D = { x: number; y: number; }
+type PlantType = (Point2D & { segments: Point2D[] })
 export default function Home() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const plants = useRef<PlantType[]>([])
+  const createPlant = useCallback((x: number, y: number) => {
+    plants.current.push({
+      x,
+      y,
+      segments: [{
+        x,
+        y: y - 10,
+      }]
+    })
+  }, [])
+  const update = (canvas: HTMLCanvasElement) => {
+    return {
+      plants: plants.current.map(({ x, y, segments }) => {
+        const lastSegment = segments.at(-1)
+        let xs = x
+        let ys = y
+        if (lastSegment) {
+          const { x: tx, y: ty } = lastSegment;
+          xs = tx
+          ys = ty
+        }
+        return {
+          x,
+          y,
+          segments: [
+            ...segments,
+            {
+              x: xs + (Math.random() - 0.5) * 3, y: ys - 3
+            }
+          ]
+        }
+      })
+    }
+  }
+  // mouse: {
+  //   x: 0.5,
+  //   y: 0.5,
+  //   globalOffset: {
+  //     x: 0,
+  //     y: 0
+  //   },
+  //   containerOffset: {
+  //     x: 0,
+  //     y: 0
+  //   }
+  // }
+  // }
+  const drawPlants = (ctx: CanvasRenderingContext2D, plants: PlantType[]) => {
+    ctx.beginPath()
+    ctx.strokeStyle = 'green'
+    ctx.lineWidth = 3
+    plants.forEach(({ x, y, segments }) => {
+      ctx.moveTo(x, y)
+      segments.forEach(({ x: segmentX, y: segmentY }) => {
+        ctx.lineTo(segmentX, segmentY)
+      })
+    })
+    ctx.stroke()
+    ctx.closePath()
+  }
+  const render = (ctx: CanvasRenderingContext2D, data: any) => {
+    ctx.fillStyle = '#223344';
+    ctx.fillRect(0,0,1080, 900)
+    const { plants } = data
+    drawPlants(ctx, plants)
+  }
+  const [looping, setLooping] = useState(false)
+  useEffect(() => {
+
+    const canvas = canvasRef.current
+    if (canvas) {
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        const loop = () => {
+          const data = update(canvas)
+          plants.current = data.plants
+          //console.log("update")
+          render(ctx, data)
+          //console.log("render", data)
+          if (looping) requestAnimationFrame(loop)
+        }
+        if (looping) requestAnimationFrame(loop)
+      }
+    }
+  }, [looping])
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div>
+      <canvas ref={canvasRef} width={1080} height={900} onClick={(e) => {
+        setLooping(true)
+        const x = e.pageX
+        const y = e.pageY
+        createPlant(x, y)
+      }} />
     </div>
   );
 }
